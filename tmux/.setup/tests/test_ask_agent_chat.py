@@ -16,7 +16,8 @@ FAKES = {
               'cat > "$LOG/call$n.prompt" ; echo "answer $n"',
     'codex': 'n=$(ls "$LOG" | grep -c "args$") ; printf "%s\\n" "$@" > "$LOG/call$n.args" ; '
              'cat > "$LOG/call$n.prompt" ; while [ "$1" != -o ]; do shift; done ; echo "answer $n" > "$2"',
-    'tmux': 'printf "%s\\n" "$*" >> "$LOG/tmux"',
+    'tmux': 'printf "%s\\n" "$*" >> "$LOG/tmux" ; case $1 in '
+            'display) echo 1 ;; load-buffer) cat "${@: -1}" >> "$LOG/pasted" ; echo ===== >> "$LOG/pasted" ;; esac',
     'resolver': 'echo x >> "$LOG/resolved" ; printf "$RESOLVED"',
 }
 
@@ -60,6 +61,22 @@ class ChatTests(unittest.TestCase):
         self.assertIn('<question>What is it?</question>\n<answer>answer 0</answer>', follow_up)
         self.assertTrue(follow_up.endswith('Question: And its unit?\n'))
         self.assertEqual((self.log / 'tmux').read_text(), 'select-pane -t %9\n')
+        self.assertEqual(list(self.root.glob('passage*')), [])
+
+    def test_send_pastes_the_last_exchange_or_the_thread_without_submitting(self) -> None:
+        out = self.run_chat('claude', 'source-id', str(self.root),
+                            answers='/send\nWhat is it?\nAnd its unit?\n/send\n/send all\n\n')
+        self.assertIn('Nothing to send yet.', out)
+        self.assertEqual(len(list(self.log.glob('call*.args'))), 2)
+        quote = 'From a side question about this passage:\n> The copper ruler measures seventeen millimeters.\n'
+        last, thread, _ = (self.log / 'pasted').read_text().split('=====\n')
+        self.assertEqual(last, quote + '\nQ: And its unit?\nA: answer 1\n')
+        self.assertEqual(thread, quote + '\nQ: What is it?\nA: answer 0\n\nQ: And its unit?\nA: answer 1\n')
+        calls = (self.log / 'tmux').read_text().splitlines()
+        self.assertEqual(calls[:4], ['display -p -t %9 #{pane_in_mode}', 'send-keys -t %9 -X cancel',
+                                     f'load-buffer -b ask-agent-send {self.passage}.send',
+                                     'paste-buffer -p -d -b ask-agent-send -t %9'])
+        self.assertNotIn('Enter', ' '.join(calls))
         self.assertEqual(list(self.root.glob('passage*')), [])
 
     def test_resolver_runs_once_on_the_first_question(self) -> None:

@@ -43,6 +43,26 @@ ask() {
   [ "$status" -eq 0 ] && [ -s "$out" ]
 }
 
+# Paste the passage and side exchanges into the agent pane's input without
+# submitting them. Bracketed paste (-p) keeps their newlines from sending early.
+send_to_agent() {
+  local agent=$1 passage=$2 file=$3
+  shift 3
+  local text line
+  text="From a side question about this passage:"$'\n'
+  while IFS= read -r line; do text+="> $line"$'\n'; done <<<"$passage"
+  while [ $# -ge 2 ]; do
+    text+=$'\n'"Q: $1"$'\n'"A: $2"$'\n'
+    shift 2
+  done
+  printf '%s' "$text" >"$file"
+  [ "$(tmux display -p -t "$agent" '#{pane_in_mode}')" = 1 ] && tmux send-keys -t "$agent" -X cancel
+  tmux load-buffer -b ask-agent-send "$file" && tmux paste-buffer -p -d -b ask-agent-send -t "$agent"
+  local status=$?
+  rm -f -- "$file"
+  return "$status"
+}
+
 chat() {
   local agent=$1 sel=$2 tool='' sid='' cwd='' resolver=()
   shift 2
@@ -60,7 +80,8 @@ chat() {
   set -o history  # Up recalls earlier questions in this pane.
   local heading='Ask about this selection'
   [ -n "$tool" ] && heading="$tool session ${sid:0:8}"
-  printf '%s%s · empty line closes%s\n\n' "$dim" "$heading" "$off"
+  printf '%s%s · empty line closes · /send pastes the last answer into the agent, /send all the thread%s\n\n' \
+    "$dim" "$heading" "$off"
   while IFS= read -r line; do
     (( ++lines ))
     (( lines <= 12 )) && printf '%s│ %s%s\n' "$dim" "$line" "$off"
@@ -69,13 +90,26 @@ chat() {
 
   # Every question is a new fork of the unchanged main session, so a follow-up
   # sees the earlier side questions only through this transcript.
-  local label=Question question prompt session thread=''
+  local label=Question question prompt session thread='' exchanges=()
   while :; do
     echo
     # \001 and \002 tell readline the colour codes take no width; without them
     # it misplaces the cursor once the question wraps and the text seems to vanish.
     read -r -e -p $'\001'"$bold"$'\002'"$label>"$'\001'"$off"$'\002 ' question || exit 0
     [ -n "$question" ] || exit 0
+    if [ "$question" = /send ] || [ "$question" = '/send all' ]; then
+      local picked=("${exchanges[@]}")
+      [ "$question" = /send ] && picked=("${exchanges[@]: -2}")
+      if [ ${#picked[@]} -eq 0 ]; then
+        printf '%sNothing to send yet.%s\n' "$dim" "$off"
+      elif send_to_agent "$agent" "$passage" "$sel.send" "${picked[@]}"; then
+        printf '%sPasted into the agent'"'"'s input; review it there and press Enter to send.%s\n' "$dim" "$off"
+        tmux select-pane -t "$agent"
+      else
+        printf '%sCould not paste into the agent pane.%s\n' "$bold" "$off"
+      fi
+      continue
+    fi
     if [ -z "$tool" ]; then
       session=$("${resolver[@]}") || continue
       [ -n "$session" ] || exit 0
@@ -92,6 +126,7 @@ chat() {
     if ask "$tool" "$sid" "$cwd" "$prompt" "$out" "$err"; then
       cat "$out"
       thread+=$'\n'"<question>$question</question>"$'\n'"<answer>$(cat "$out")</answer>"$'\n'
+      exchanges+=("$question" "$(<"$out")")
       label=Follow-up
     else
       printf '%s%s failed:%s\n' "$bold" "$tool" "$off"

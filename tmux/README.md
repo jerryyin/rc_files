@@ -33,7 +33,7 @@ Press the prefix, then `=` to equalize the top-row columns while preserving stac
 
 ## Ask about selected agent output
 
-In a Claude Code or Codex pane, press the prefix and then `[` to enter copy mode. Move to the passage, press `Space` to begin selecting (or `V` for whole lines), extend the selection, then press `a` to ask beside the source or `s` to ask below it. Type your question at `Question>`. Each question runs in a temporary fork of the source conversation. Follow-ups include the earlier answers. Press Enter on an empty line to close and return to the source pane.
+In a Claude Code or Codex pane, press the prefix and then `[` to enter copy mode. Move to the passage, press `Space` to begin selecting (or `V` for whole lines), extend the selection, then press `a` to ask beside the source or `s` to ask below it. Type your question at `Question>`. Each question runs in a temporary fork of the source conversation. Follow-ups include the earlier answers. Press Enter on an empty line to close and return to the source pane. To keep an answer, enter `/send` to paste the last question and answer, with the selected passage quoted, into the agent's input box without submitting it; `/send all` pastes the whole side thread. Review it there and press Enter. Claude Code shows a multi-line paste as `[Pasted text #1 +N lines]`.
 
 With `a`, the first question splits a neighbouring pane when available. On its own, the source opens a right-hand popup on Linux tmux or a right split on Windows psmux. With `s`, the answer takes the bottom 20% of the selected pane, like prefix-`s`. Repeating the shortcut reuses its answer pane while it is open. Both layouts use the same question helper.
 
