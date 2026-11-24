@@ -27,7 +27,9 @@ To reload changes in an existing session, press the currently active prefix foll
 
 ## Resizing panes
 
-On Windows, a psmux window running Codex keeps its size while Windows Terminal stays on the same monitor, including across sleep or ordinary terminal resizes. After you move the terminal to another monitor or unplug the current one, psmux waits for the new display and terminal dimensions to settle, fits the window once, and pins it there. This preserves psmux scrollback on the same display. Shell-only windows, SSH sessions, and sessions with multiple attached clients use their usual sizing.
+On Windows, a local psmux window running Codex pins its size once Windows Terminal is maximized and its dimensions have settled. Restore the terminal to drag or resize it and psmux follows its size automatically. Maximize it on the new monitor to pin it there. Moving an already-maximized terminal to another monitor also fits and pins it there. Shell-only windows and sessions with multiple attached clients use their usual sizing.
+
+When you SSH to Linux and run tmux there, SSH sends the terminal dimensions on resize. The remote tmux session follows those dimensions. Physical monitor identity and the Windows maximize state stay on your workstation.
 
 Prefix, then `t` enters resize mode, and the status bar shows `RESIZE`. In resize mode, `h`, `j`, `k`, and `l` move the pane edge in larger steps. Use `H`, `J`, `K`, and `L` for finer adjustments. Press Escape, Enter, or `q` to leave.
 

@@ -1,4 +1,4 @@
-"""Keep local Codex windows at one psmux size per physical monitor."""
+"""Pin local Codex windows at each monitor's maximized terminal size."""
 
 import ctypes as ct
 from ctypes import wintypes as wt
@@ -38,6 +38,7 @@ user.GetAncestor.argtypes = [wt.HWND, wt.UINT]
 user.GetAncestor.restype = wt.HWND
 user.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ct.c_int]
 user.IsIconic.argtypes = [wt.HWND]
+user.IsZoomed.argtypes = [wt.HWND]
 user.GetForegroundWindow.restype = wt.HWND
 user.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
 user.MonitorFromWindow.restype = wt.HMONITOR
@@ -103,20 +104,24 @@ class WindowSizes:
     pinned: dict[str, str] = field(default_factory=dict)
     previous_sample: tuple[str, tuple[int, int]] | None = None
 
-    def update(self, display: str | None, client_size: tuple[int, int], panes: str) -> None:
+    def update(self, display: str | None, client_size: tuple[int, int], panes: str, *, maximized: bool) -> None:
+        width, height = map(str, client_size)
         windows = set()
         codex = set()
-        agents = codex_ancestors() if display else set()
+        agents = codex_ancestors() if display and maximized else set()
         for line in panes.splitlines():
             window, _, pid = line.partition(' ')
             windows.add(window)
             if pid.isdecimal() and int(pid) in agents:
                 codex.add(window)
-        for window in self.pinned.keys() - (codex if display else set()):
+        for window in self.pinned.keys() - codex:
             if window in windows:
+                if display and not maximized:
+                    # The resize notification may have arrived while the window was still pinned.
+                    command('resize-window', '-t', window, '-x', width, '-y', height)
                 command('set-window-option', '-t', window, 'window-size', 'latest')
             del self.pinned[window]
-        sample = (display, client_size) if display else None
+        sample = (display, client_size) if display and maximized else None
         if sample and sample == self.previous_sample:
             for window in codex:
                 if window not in self.pinned:
@@ -124,8 +129,9 @@ class WindowSizes:
                     if mode != 'latest':
                         continue
                 if self.pinned.get(window) != display:
-                    width, height = client_size
-                    command('resize-window', '-t', window, '-x', str(width), '-y', str(height))
+                    command('resize-window', '-t', window, '-x', width, '-y', height)
+                    # resize-window alone leaves a previously explicit 'latest' in show-options.
+                    command('set-window-option', '-t', window, 'window-size', 'manual')
                     self.pinned[window] = display
         self.previous_sample = sample
 
@@ -165,7 +171,7 @@ def watch() -> None:
                 else:
                     panes = command('list-panes', '-a', '-F', '#{window_id} #{pane_pid}')
                     try:
-                        sizes.update(display, size, panes)
+                        sizes.update(display, size, panes, maximized=bool(hwnd and user.IsZoomed(hwnd)))
                     except RuntimeError as exc:
                         if "can't find window" not in str(exc):
                             raise
