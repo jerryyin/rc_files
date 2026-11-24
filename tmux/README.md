@@ -27,6 +27,8 @@ To reload changes in an existing session, press the currently active prefix foll
 
 ## Resizing panes
 
+On Windows, a psmux window running Codex keeps its size while Windows Terminal stays on the same monitor, including across sleep or ordinary terminal resizes. After you move the terminal to another monitor or unplug the current one, psmux waits for the new display and terminal dimensions to settle, fits the window once, and pins it there. This preserves psmux scrollback on the same display. Shell-only windows, SSH sessions, and sessions with multiple attached clients use their usual sizing.
+
 Prefix, then `t` enters resize mode, and the status bar shows `RESIZE`. In resize mode, `h`, `j`, `k`, and `l` move the pane edge in larger steps. Use `H`, `J`, `K`, and `L` for finer adjustments. Press Escape, Enter, or `q` to leave.
 
 Press the prefix, then `=` to equalize the top-row columns while preserving stacked panes and their heights. In resize mode, press `=` on its own and continue resizing. To open the paste-buffer chooser, use the prefix, then `:` and enter `choose-buffer`.
