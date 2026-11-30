@@ -32,7 +32,7 @@ Keep findings separate until both passes are complete:
 - **Intent:** missing or partial requirements, behavior that was not requested, and implementation that appears to satisfy the words but not the intended behavior.
 - **Standards:** correctness, project conventions, abstraction boundaries, maintainability, diagnostics, performance/compatibility/security risk when relevant, and test quality.
 
-Repository-specific standards override generic preferences. A design smell covered by step 4 is a finding with a decided fix, not a judgment call; leave other style questions as judgment calls unless a documented rule makes them hard requirements. Do not let success on one axis hide a failure on the other.
+Repository-specific standards override generic preferences. A construct that fails a step 4 question is a finding with a decided fix, not a judgment call; leave other style questions as judgment calls unless a documented rule makes them hard requirements. Do not let success on one axis hide a failure on the other.
 
 Reading a conventions list and eyeballing the diff against it does not catch breaches; the list is abstract and the diff is concrete, so force a per-line join. For each import or dependency edge, new module, new function, new field, and new check the diff introduces, grep the package for existing uses of the same kind. Zero precedent means you are either the first of a new category or in breach of a convention — resolve which before shipping, and say which it was.
 
@@ -42,21 +42,27 @@ State the one problem solved, the original behavior, the exact corner case, and 
 
 ## 4. Decide the design shape
 
-Aim for the shape the base would have if it had been designed with this change in mind, then keep each touched function as close to the base as that allows. Apply every rule below to the diff. When cleanup edits are authorized, make the decided change; when the request is review-only, report the rule, the offending lines, and the decided fix. Ask the user only when two rules conflict or the fix changes user-visible behavior beyond the change's intent.
+Ask the questions below of every construct the diff adds or changes: each value, function, module, field, parameter, check, branch, and documentation sentence. A construct that fails a question is a finding with a decided fix, not a judgment call. When cleanup edits are authorized, make the fix; when the request is review-only, report the principle, the lines, and the fix. Ask the user only when principles conflict or a fix changes user-visible behavior beyond the change's intent.
 
-1. **Lift a limit by deleting it.** When the change removes a hard-coded value, delete every floor, default, encoding base, and special-case set built on it rather than keeping it as the minimum or the common case. Check: the old value no longer appears as a floor, default, base, or special case.
-2. **Defaults work on the primary configuration.** A default that fails on the change's main target is a bug; derive it from what the system knows rather than asking users to understand an internal limit. Use the most specific information available about the target (for example, the model's own shape) rather than a conservative floor that happens to be right for the main case. Honor an explicit user value or refuse it with the actionable limit; never change it silently.
-3. **Join an existing contract before adding one.** Search for a field, trait, hook, or plan entry that already carries the same meaning (grep for synonyms of the concept) and use it. Add a new key only when none fits, and say why.
-4. **Decide a value once, where its inputs exist.** Do not assign a placeholder that a later stage overwrites with better information. Leave it unset until the owner that has the inputs decides it, as the codebase already does for comparable settings, and run every check on the final value. When the inputs exist only at a later stage, move the decision there and confirm every reader comes after it; never discard inputs to decide earlier. Check: list each value assigned twice and every reader between the two assignments.
-5. **Place code with its callers and its concept.** A function belongs in the module whose concept it expresses and that its callers already import, not in a convenient shared module none of them use it from. Knowledge of a recurring kind (a per-architecture table, a backend capability) goes beside the existing instances of that kind. Create a module only for a concept with no home. Check: for each new function, name its callers and the defining module's relation to them.
-6. **Keep shared entry points and generic layers free of backend specifics.** Backend logic lives in the backend's module or branch. Prefer zero diff in entry points; when one must call backend logic, gate it exactly as existing features are gated.
-7. **Every check names a realistic case where it fires.** For each new or kept check, including per-call checks on hot paths, walk one concrete input on a supported path that triggers it and state what it adds. Delete checks that upstream construction already guarantees or that a lower layer already refuses, unless the stated case shows an actionable message the lower layer lacks; find out by reading the callee the guarded value flows into next, one level down.
-8. **Store nothing derivable.** Do not add a state field, flag, or cached reference for a value the code can derive or look up where it is needed; prefer the existing lookup. A value that is the same for every caller in a process (a server-wide setting) belongs neither in a cache key nor in per-object state: key and store by what varies in production, and let tests that vary it reset the cache themselves.
-9. **Minimize each touched function's distance from the base.** Diff every touched function against the base and revert changes the feature does not need: signatures, keys, lookups, orderings. A new parameter that every caller must pass but only one operation uses means two operations share a function; split them (for example, build versus lookup) so only the operation that needs it takes it.
-10. **No machinery for rare cases.** A fallback, extra resolution pass, or helper that serves only a first run, an uncached input, or a misconfiguration becomes the simplest correct behavior plus a clear warning or error, following how the codebase handles the same situation elsewhere. This applies to fallbacks, not to the change's main path: a more precise answer for the primary use case is not a rare case.
-11. **Helpers need two callers; conditionals need a caller that exercises them.** Inline single-use helpers. Replace an `if value is None:` fallback with a plain assignment when no caller supplies the value.
-12. **Correct documentation minimally.** Remove or fix statements the change makes false. Do not rewrite runnable commands or add numbers that drift with implementation details; point to the authoritative page instead.
-13. **Justify a non-obvious algorithm where it looks naive.** Measure it against the obvious alternative, keep the one that is correct by construction, and leave one comment at the site saying why.
+1. **Fit the existing design.** The change should read as if the codebase had been designed for it from the start.
+   - Does the base already have a mechanism, contract, or pattern carrying this meaning? Use it.
+   - Is each touched function as close to the base as the change allows? Revert what the change does not need.
+   - When the change removes a constraint, are its remnants gone from the code too: floors, special cases, and defaults derived from it?
+2. **One owner, one decision.** Every value and every piece of knowledge has one owner, the component that has its inputs and the responsibility for it, and is decided there once.
+   - Where does the codebase already make decisions of this kind, and from which resolved source? Decide there, from that source, rather than from a raw copy read at an earlier stage; trace the call order to confirm every reader comes after it.
+   - Is the value decided exactly once? A provisional assignment corrected later, or a second resolution pass, fails even when each step is right; so does discarding an input to decide earlier.
+   - Does a shared or generic layer now know about one specific backend, model, or case?
+   - Does each new function or table live in the module whose concept it expresses and whose callers use it?
+3. **Necessity.** Every check, fallback, parameter, field, helper, branch, and cache key earns its place with a realistic case on a supported path.
+   - What concrete input exercises it, and what breaks if it is removed?
+   - Is it already guaranteed by construction upstream, or refused by the code the value flows into next? Read one level down to find out.
+   - Does it serve the main use case, or a rare one that the codebase elsewhere handles with a simple error?
+   - Does a key or field carry something that never varies in production?
+   - Where a mechanism looks more complex, or more naive, than the obvious alternative, measure both, keep the one correct by construction, and say why at the site.
+4. **Users need no internals.** The interface is correct without knowledge of implementation limits.
+   - Is every default correct on the primary configuration, using the most specific knowledge the system has?
+   - Is every explicit user choice honored, or refused with an actionable message, and never silently changed?
+   - Does any documentation sentence or number become false when implementation details change? Correct what the change makes false; leave users' documented choices (commands, settings) as they are unless the change's intent includes them.
 
 ## 5. Minimize the diff
 
@@ -106,7 +112,7 @@ Present:
 - [ ] Review-only requests produced findings without file edits.
 - [ ] Every changed line is necessary; unrelated user work is untouched.
 - [ ] Abstractions reduce policy duplication rather than add forwarding layers.
-- [ ] Every step 4 rule was applied: each finding has a decided fix, and touched functions differ from the base only where the change needs it.
+- [ ] Every added or changed construct was asked the step 4 questions; each failure has a decided fix, and touched functions differ from the base only where the change needs it.
 - [ ] Tests use faithful seams and independent expected results, at the abstraction level under change rather than a layer below.
 - [ ] Targeted validation passes; broader checks are authorized and proportionate.
 - [ ] No publishing push occurred without current-turn authorization.
