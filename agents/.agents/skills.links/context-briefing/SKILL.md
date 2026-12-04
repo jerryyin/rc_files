@@ -1,7 +1,7 @@
 ---
 name: context-briefing
 description: >-
-  Explain one codebase spot, behavior, error, concept, test, design choice, or how several pieces fit together and when each runs, so a reader who does not share the project's vocabulary understands it in one pass, or deliver an evidence-backed verdict on one technical claim. Use when the user asks "explain this", "what is this doing", "walk me through", "how does this fit together", "I don't understand X", "give me the context around Y", or "why X instead of Y"; also use when they challenge truth or causality with "is this true", "confirm/refute", "prove this", "I'm not convinced", "what changed and why", or "push this to assembly/runtime".
+  Explain one codebase spot, behavior, error, concept, test, design choice, or how several pieces fit together and when each runs, so a reader who does not share the project's vocabulary understands it in one pass, or deliver an evidence-backed verdict on one technical claim. Use when the user asks "explain this", "what is this doing", "walk me through", "how does this fit together", "I don't understand X", "give me the context around Y", "walk me through this change/commit", "before and after", or "why X instead of Y"; also use when they challenge truth or causality with "is this true", "confirm/refute", "prove this", "I'm not convinced", "what changed and why", or "push this to assembly/runtime".
 ---
 
 # Context Briefing
@@ -46,9 +46,13 @@ The flow orients the reader; it never replaces the direct answer. Omit the quest
 
 When the reader asks why one choice was made over another, build the smallest model in which the alternatives produce different outcomes, then show a table of what each alternative triggers along that axis and what each gives up. Argue only in terms the model introduced. If the alternatives differ less than the question assumes, say so first.
 
+### Change
+
+When the reader wants to understand what a commit, PR or patch does to a flow, walk the flow twice with the same phases and the same concrete instance: first as the base runs it, then with the change. In the first pass, follow the instance to the point where the base misbehaves or differs; in the second, reach the same point and show what happens there now. Mark a phase the change leaves alone "unchanged" instead of repeating it, and cite the base and the changed code only at the phases that differ. End with the instance's outcome in each pass, one line each. If a review of the change comes first, keep its findings out of the walkthrough and point to a finding only where it touches a phase.
+
 ### Verdict
 
-When the reader asks whether a claim is true, to confirm or refute it, says they are not convinced, asks what changed, or asks to go to a lower artifact, lead with the verdict:
+A reader who doubts a claim about a change gets a verdict; one who wants to understand how the change works gets the Change walkthrough above. When the reader asks whether a claim is true, to confirm or refute it, says they are not convinced, asks what changed, or asks to go to a lower artifact, lead with the verdict:
 
 ```markdown
 **Verdict**
@@ -82,4 +86,5 @@ If the claim is not causal, replace A/B with the smallest decisive observation a
 - [ ] A specific question gets its direct, complete answer; the flow does not stand in for it.
 - [ ] Every term is in plain words, defined before or at first use.
 - [ ] Inferred claims are labeled where they are made, and none is stronger than its evidence.
+- [ ] A change is walked base-first, then with the change, through the same phases and the same instance.
 - [ ] The likely next question is offered, not written out unasked.
