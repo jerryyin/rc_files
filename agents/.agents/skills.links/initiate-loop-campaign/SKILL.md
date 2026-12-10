@@ -87,8 +87,17 @@ The loop advances rounds on its own, so the leverage is entirely in what you
 write before it starts:
 
 - `standing-orders.md` — the durable claim boundary. What may be concluded, what
-  evidence admits a claim, what a pass does not prove.
-- `orders/round-0001.md` — the first question only.
+  evidence admits a claim, what a pass does not prove, and what must be true at
+  the end, as an outcome. Never name a repository or a fix as the deliverable:
+  the scoping round turns the outcome into acceptance criteria after cheap
+  research, and later managers revise them when a cause is named.
+- `campaign.toml`'s writable repositories — every layer a fix could live in,
+  configuration and serving recipes included. A campaign that may only patch code
+  will patch code.
+
+Round 1's orders are not yours: publish the shared `prompts/scoping.md`
+("Acceptance criteria" in `NEW-CAMPAIGN.md`). Anything round 1 must do first goes
+in the standing orders.
 
 Say what makes a result admissible, never how to produce it, and keep out any
 sentence a machine event could falsify — a filename built from a run id, a
