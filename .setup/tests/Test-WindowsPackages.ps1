@@ -6,7 +6,7 @@ $global:RcTestInstalls = @()
 $global:RcTestLaunches = @()
 $global:RcTestResult = 0
 $savedProgramFiles = $env:ProgramFiles
-$savedNpmPrefix = $env:NPM_CONFIG_PREFIX
+$savedAppData = $env:APPDATA
 function winget {
     $global:RcTestInstalls += ,$args
     $global:LASTEXITCODE = $global:RcTestResult
@@ -57,7 +57,7 @@ try {
         }
         function script:Get-AppxProvisionedPackage { param([switch]$Online) return $script:Provisioned }
         function script:Add-MachinePath($Directory) { $script:SharedPaths += $Directory }
-        function script:Set-MachineNpmPrefix($Directory) { $env:NPM_CONFIG_PREFIX = $Directory }
+        function script:Add-UserPath($Directory) { $script:UserPath = $Directory }
     }
     $shared = @{winget='Fixture.Shared'; scope='machine'; installer_type='wix'; search=@()}
     Install-WindowsPackage $shared
@@ -84,22 +84,25 @@ try {
     & $module { $script:InstallResult=-1978335189 }
     Install-WindowsPackage @{winget='Fixture.Vim'; scope='machine'; search=@('%ProgramFiles%/Vim/vim.exe')}
     if ((& $module { $script:SharedPaths[-1] }) -ne (Split-Path $vim)) { throw 'An up-to-date machine tool must still repair its missing PATH entry.' }
+    $env:APPDATA=Join-Path $fixture 'Roaming'
     & $module {
         function script:npm.cmd {
             $prefix=$args[[Array]::IndexOf($args, '--prefix') + 1]
-            if ($prefix -ne (Join-Path $env:ProgramFiles 'npm')) { throw 'npm must explicitly select the shared prefix.' }
+            if ($prefix -ne (Join-Path $env:APPDATA 'npm')) { throw 'npm must explicitly select the user prefix.' }
             [void][IO.Directory]::CreateDirectory((Join-Path $prefix 'node_modules/@fixture/cli'))
             [IO.File]::WriteAllText((Join-Path $prefix 'node_modules/@fixture/cli/package.json'), '{"version":"1.0.0"}')
             [IO.File]::WriteAllText((Join-Path $prefix 'fixture.cmd'), "@echo 1.0.0`r`n@exit /b 0`r`n")
             $global:LASTEXITCODE=0
         }
     }
-    Install-WindowsPackage @{npm='@fixture/cli'; command='fixture'; scope='machine'}
-    if ((& $module { $script:SharedPaths[-1] }) -ne (Join-Path $env:ProgramFiles 'npm')) { throw 'Shared npm commands must be published on the machine PATH.' }
-    Write-Output 'PASS native package scopes, one elevation, installer selection, migration, failures, provisioning and shared npm commands.'
+    $packages += @{npm='@fixture/cli'; command='fixture'; scope='machine'}
+    ConvertTo-Json -InputObject $packages | Set-Content -LiteralPath $request -Encoding UTF8
+    & (Join-Path $PSScriptRoot '../windows.ps1') -Request $request
+    if ((& $module { $script:UserPath }) -ne (Join-Path $env:APPDATA 'npm')) { throw 'Mixed installs must publish npm commands on the user PATH.' }
+    Write-Output 'PASS native package scopes, one elevation, installer selection, migration, failures, provisioning and user npm commands.'
 } finally {
     $env:ProgramFiles=$savedProgramFiles
-    $env:NPM_CONFIG_PREFIX=$savedNpmPrefix
+    $env:APPDATA=$savedAppData
     $resolved=[IO.Path]::GetFullPath($fixture)
     $tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
     if (!$resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path $resolved -Leaf) -notlike 'rc-package-test-*') { throw 'Unsafe fixture cleanup path' }

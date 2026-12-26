@@ -12,12 +12,6 @@ function Add-UserPath([string]$Directory) {
     }
     $env:PATH = "$Directory;" + $env:PATH
 }
-function Set-MachineNpmPrefix([string]$Directory) {
-    if ([Environment]::GetEnvironmentVariable('NPM_CONFIG_PREFIX', 'Machine') -ne $Directory) {
-        [Environment]::SetEnvironmentVariable('NPM_CONFIG_PREFIX', $Directory, 'Machine')
-    }
-    $env:NPM_CONFIG_PREFIX = $Directory
-}
 # Install also upgrades a package WinGet correlates with the requested id. Correlation is unreliable
 # when another id installed the command (OpenJS.NodeJS.20 versus OpenJS.NodeJS.LTS), so `upgrade`
 # cannot be chosen from the command alone; the caller verifies minimum versions afterwards.
@@ -62,13 +56,6 @@ function Install-WindowsPackage($package) {
 }
 
 function Assert-WindowsMachinePackage($Package) {
-    if ($Package.npm) {
-        $prefix = Join-Path $env:APPDATA 'npm'
-        if (!(Test-Path -LiteralPath (Join-Path $prefix "node_modules/$($Package.npm)/package.json"))) { throw "Missing user npm package: $($Package.npm)" }
-        & (Join-Path $prefix ($Package.command + '.cmd')) --version | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Broken user npm command: $($Package.command)" }
-        return
-    }
     & winget list --id $Package.winget --exact --scope machine --source winget --accept-source-agreements --disable-interactivity | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Cannot verify machine package $($Package.winget): $LASTEXITCODE" }
     if ($Package.command) {
@@ -84,18 +71,8 @@ function Assert-WindowsMachinePackage($Package) {
 }
 
 function Remove-WindowsUserPackage {
-    param([string]$Id, [string]$Npm, [string[]]$AppxNames = @(), [Parameter(Mandatory)][scriptblock]$VerifyMachine)
+    param([string]$Id, [string[]]$AppxNames = @(), [Parameter(Mandatory)][scriptblock]$VerifyMachine)
     $homePrefix = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\') + '\'
-    if ($Npm) {
-        $prefix = Join-Path $env:APPDATA 'npm'
-        $manifest = Join-Path $prefix "node_modules/$Npm/package.json"
-        if (!(Test-Path -LiteralPath $manifest)) { return }
-        & $VerifyMachine
-        & npm.cmd uninstall --global --prefix $prefix $Npm
-        if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $manifest)) { throw "User npm uninstall failed for $Npm (exit $LASTEXITCODE)" }
-        & $VerifyMachine
-        return
-    }
     foreach ($name in $AppxNames) {
         foreach ($app in @(Get-AppxPackage -Name $name -ErrorAction Stop)) {
             & $VerifyMachine

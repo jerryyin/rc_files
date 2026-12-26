@@ -95,17 +95,17 @@ class NpmTests(unittest.TestCase):
             self.assertEqual(run.call_args_list[1].args[0][-1], '--version')
             persist.assert_called_once_with(prefix if os.name == 'nt' else prefix / 'bin')
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows shared npm commands')
-    def test_windows_uses_machine_requirement_even_with_user_command(self) -> None:
+    @unittest.skipUnless(os.name == 'nt', 'Windows user npm commands')
+    def test_windows_requires_user_npm_even_with_another_command_on_path(self) -> None:
         with patch.dict(os.environ, RC_SETUP_REDIRECTED='0', RC_SETUP_INSTALL='1'), \
                 patch.object(npm.shutil, 'which', return_value='user-cli'), \
                 patch.object(npm, 'installed', return_value=False), \
                 patch.object(npm, 'install_system') as install:
             npm.install('@fixture/cli', 'fixture')
-            install.assert_called_once_with([npm.Package('fixture', npm='@fixture/cli')], allow=True)
+            install.assert_called_once_with([npm.Package('fixture', npm='@fixture/cli', scope='user')], allow=True)
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows shared npm commands')
-    def test_user_configuration_never_updates_an_installed_machine_cli(self) -> None:
+    @unittest.skipUnless(os.name == 'nt', 'Windows user npm commands')
+    def test_user_configuration_never_updates_an_installed_npm_cli(self) -> None:
         with patch.dict(os.environ, RC_SETUP_REDIRECTED='0', RC_SETUP_UPDATE='1'), \
                 patch.object(npm, 'installed', return_value=True), \
                 patch.object(npm, 'install_system') as install:

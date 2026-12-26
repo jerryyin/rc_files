@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 $packages = ConvertFrom-Json ([IO.File]::ReadAllText($Request))
 Import-Module (Join-Path $PSScriptRoot 'packages.psm1') -DisableNameChecking
 if ($CleanupOnly) {
-    foreach ($package in $packages | Where-Object { $_.scope -eq 'machine' -and !$_.provisioned }) {
+    foreach ($package in $packages | Where-Object { $_.scope -eq 'machine' -and !$_.npm -and !$_.provisioned }) {
         $verify = { Assert-WindowsMachinePackage $package }.GetNewClosure()
-        Remove-WindowsUserPackage -Id $package.winget -Npm $package.npm -VerifyMachine $verify
+        Remove-WindowsUserPackage -Id $package.winget -VerifyMachine $verify
     }
     return
 }
@@ -18,7 +18,7 @@ if ($machine.Count -and !$administrator) {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
     $process = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$encoded)
     if ($process.ExitCode -ne 0) { throw "Native package installation failed: $($process.ExitCode)" }
-    $packages = @($packages | Where-Object scope -ne 'machine')
+    $packages = @($packages | Where-Object { $_ -notin $machine })
 }
 if ($Elevated -and !$administrator) { throw 'Machine packages require administrator approval.' }
 foreach ($package in $packages) { Install-WindowsPackage $package }

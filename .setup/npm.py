@@ -18,7 +18,7 @@ def usable(executable: str) -> bool:
 
 def install(name: str, command: str) -> None:
     if os.name == 'nt' and os.environ.get('RC_SETUP_REDIRECTED') != '1':
-        requirement = Package(command, npm=name)
+        requirement = Package(command, npm=name, scope='user')
         if not installed(requirement):
             install_system([requirement], allow=os.environ.get('RC_SETUP_INSTALL') != '0')
         return

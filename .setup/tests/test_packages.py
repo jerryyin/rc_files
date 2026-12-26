@@ -186,7 +186,7 @@ class RequirementTests(unittest.TestCase):
         command = prefix / 'fixture.cmd'
 
         with patch.dict(os.environ, APPDATA=str(self.repo)):
-            package = system.Package('fixture', npm='@fixture/cli')
+            package = system.Package('fixture', npm='@fixture/cli', scope='user')
             self.assertFalse(system.windows_registered(package))
             command.touch()
             self.assertTrue(system.windows_registered(package))
@@ -194,8 +194,20 @@ class RequirementTests(unittest.TestCase):
             self.assertFalse(system.windows_registered(package))
 
     @unittest.skipUnless(os.name == 'nt', 'WinGet installation')
-    def test_no_install_does_not_refresh_shared_npm_packages(self) -> None:
-        package = system.Package('fixture', npm='@fixture/cli')
+    def test_installed_npm_tools_are_excluded_from_machine_cleanup(self) -> None:
+        repo = Path(__file__).resolve().parents[2]
+        with patch.object(system.ctypes.windll.shell32, 'IsUserAnAdmin', return_value=0), \
+                patch.object(system, 'windows_install') as install, \
+                patch.object(system, 'installed', return_value=True):
+            for name in ('claude', 'codex'):
+                requirements = repo / name / '.setup/requirements.py'
+                tools = runpy.run_path(str(requirements), init_globals={'PLATFORM': 'windows'})['PACKAGES']
+                system.windows_cleanup(tools)
+        install.assert_not_called()
+
+    @unittest.skipUnless(os.name == 'nt', 'WinGet installation')
+    def test_no_install_does_not_refresh_user_npm_packages(self) -> None:
+        package = system.Package('fixture', npm='@fixture/cli', scope='user')
         with patch.dict(os.environ, RC_SETUP_UPDATE='1'), \
                 patch.object(system, 'installed', return_value=True), \
                 patch.object(system, 'windows_cleanup') as cleanup, \

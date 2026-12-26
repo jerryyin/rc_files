@@ -42,13 +42,7 @@ try {
             if (!$script:Machine) { throw 'Store copy removed before replacement verification.' }
             $script:Appx = @()
         }
-        function script:npm.cmd {
-            if (($args[0] -ne 'uninstall') -or $args -notcontains '--prefix' -or $args -notcontains '--global') { throw 'Only the explicit user npm prefix may be changed.' }
-            $prefix = $args[[Array]::IndexOf($args, '--prefix') + 1]
-            if ($prefix -ne (Join-Path $env:APPDATA 'npm')) { throw 'Wrong npm prefix.' }
-            Remove-Item -LiteralPath (Join-Path $prefix "node_modules/$($args[-1])/package.json")
-            $global:LASTEXITCODE = 0
-        }
+        function script:npm.cmd { throw 'Machine cleanup must leave user npm packages alone.' }
     }
     $verify = { Assert-WindowsMachinePackage @{winget='Fixture.Tool'; npm=''; provisioned=''} }
     $machineCommand = Join-Path $fixture 'machine.cmd'
@@ -82,12 +76,16 @@ try {
     $npmManifest = Join-Path $env:APPDATA 'npm/node_modules/@fixture/cli/package.json'
     [void][IO.Directory]::CreateDirectory((Split-Path $npmManifest))
     [IO.File]::WriteAllText($npmManifest, '{"version":"1.0.0"}')
-    Remove-WindowsUserPackage -Npm '@fixture/cli' -VerifyMachine $verify
-    if (Test-Path -LiteralPath $npmManifest) { throw 'User npm duplicate was not removed.' }
+    [IO.File]::WriteAllText((Join-Path $env:APPDATA 'npm/fixture.cmd'), "@exit /b 0`r`n")
     & $module { $script:User = $true; $script:Calls = @() }
     $request = Join-Path $fixture 'packages.json'
-    ConvertTo-Json -InputObject @(@{winget='Fixture.Tool'; command=''; npm=''; scope='machine'; provisioned=''}) | Set-Content -LiteralPath $request -Encoding UTF8
+    $packages = @(
+        @{winget='Fixture.Tool'; command=''; npm=''; scope='machine'; provisioned=''},
+        @{command='fixture'; npm='@fixture/cli'; scope='machine'}
+    )
+    ConvertTo-Json -InputObject $packages | Set-Content -LiteralPath $request -Encoding UTF8
     & (Join-Path $PSScriptRoot '../windows.ps1') -Request $request -CleanupOnly
+    if (!(Test-Path -LiteralPath $npmManifest)) { throw 'Cleanup removed the user npm installation.' }
     if (& $module { $script:User }) { throw 'The cleanup entry point must remove duplicates without reinstalling or elevating.' }
     if (@((& $module { ,$script:Calls }) | Where-Object { $_[0] -eq 'install' }).Count) { throw 'Cleanup must never install packages.' }
     Write-Output 'PASS user duplicate removal, verified replacement, reruns, failures, npm prefixes and Store removal.'
