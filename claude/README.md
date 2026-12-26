@@ -1,6 +1,8 @@
 # Claude Code
 
-This package reuses an installed Claude command or installs its npm CLI when missing, prepares Node as a dependency, and generates private settings during setup. Use the normal `claude` command. It adds no shell function, launcher or credential helper.
+On Windows, setup installs Claude Code through npm for the current user. On Linux, it reuses an installed Claude command or installs the npm CLI when missing. Both prepare Node and generate private settings. Use the normal `claude` command.
+
+When Git moves to a shared installation, Windows setup clears the user variable `CLAUDE_CODE_GIT_BASH_PATH` only if it points to a missing `%LOCALAPPDATA%\Programs\Git\bin\bash.exe` and the Git installation on PATH has Bash. Restart the terminal to pick up the change.
 
 ## Setup
 

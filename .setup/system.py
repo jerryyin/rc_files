@@ -198,6 +198,11 @@ def windows_cleanup(packages: list[Package]) -> None:
         raise ValueError('Machine requirements missing after user cleanup: ' + ', '.join(failed))
 
 
+def notify_environment_change() -> None:
+    # Tell Explorer so new terminals inherit the updated environment.
+    ctypes.windll.user32.SendMessageTimeoutW(0xffff, 0x001A, 0, ctypes.c_wchar_p('Environment'), 2, 1000, None)
+
+
 def persist_path(directory: Path) -> None:
     if os.name != 'nt' or os.environ.get('RC_SETUP_REDIRECTED') == '1':
         return
@@ -208,5 +213,4 @@ def persist_path(directory: Path) -> None:
             value = ''
         if str(directory).lower() not in [os.path.expandvars(p).lower() for p in value.split(';')]:
             winreg.SetValueEx(key, 'Path', 0, winreg.REG_EXPAND_SZ, str(directory) + ';' + value)
-            # Tell Explorer so new terminals inherit the installed tool path.
-            ctypes.windll.user32.SendMessageTimeoutW(0xffff, 0x001A, 0, ctypes.c_wchar_p('Environment'), 2, 1000, None)
+            notify_environment_change()

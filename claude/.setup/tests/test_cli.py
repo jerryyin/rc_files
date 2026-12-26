@@ -2,12 +2,47 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from threading import Thread
 import unittest
+from unittest.mock import patch
+
+
+@unittest.skipUnless(os.name == 'nt', 'Windows Git Bash')
+class GitBashTests(unittest.TestCase):
+    def test_setup_clears_only_the_missing_user_git_bash_with_a_replacement(self) -> None:
+        entry = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sys, 'path', [str(entry), str(entry.parents[1] / '.setup'), *sys.path]), \
+                patch.dict(os.environ, LOCALAPPDATA=directory, RC_SETUP_REDIRECTED='0'), \
+                patch('npm.install'), patch('settings.setup'), patch('shutil.which') as which, \
+                patch('winreg.OpenKey') as opened, patch('winreg.QueryValueEx') as query, \
+                patch('winreg.DeleteValue') as delete, patch('ctypes.windll.user32.SendMessageTimeoutW'):
+            old = Path(directory) / 'Programs/Git/bin/bash.exe'
+            shared = Path(directory) / 'Git/bin/bash.exe'
+            which.return_value = str(shared.parents[1] / 'cmd/git.exe')
+            main = runpy.run_path(str(entry / '__main__.py'))['main']
+            query.return_value = (str(old), 1)
+            main()
+            shared.parent.mkdir(parents=True)
+            shared.touch()
+            old.parent.mkdir(parents=True)
+            old.touch()
+            main()
+            old.unlink()
+            query.return_value = (str(old.with_name('custom.exe')), 1)
+            main()
+            query.return_value = (str(old), 1)
+            os.environ['RC_SETUP_REDIRECTED'] = '1'
+            main()
+            delete.assert_not_called()
+            os.environ['RC_SETUP_REDIRECTED'] = '0'
+            main()
+            delete.assert_called_once_with(opened.return_value.__enter__.return_value, 'CLAUDE_CODE_GIT_BASH_PATH')
 
 
 @unittest.skipUnless(os.environ.get('RC_CLAUDE_CLI_TEST') == '1',
