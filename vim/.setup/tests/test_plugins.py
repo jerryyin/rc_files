@@ -32,9 +32,11 @@ class VimSetupTests(unittest.TestCase):
         setup_entry.parent.mkdir()
         self.file_patch = patch.object(vim, '__file__', str(setup_entry))
         self.file_patch.start()
-        persistence = patch.object(vim, 'persist_path')
-        persistence.start()
-        self.addCleanup(persistence.stop)
+        if os.name == 'nt':
+            registry = patch('system.winreg')
+            self.registry = registry.start()
+            self.registry.QueryValueEx.return_value = ('', 1)
+            self.addCleanup(registry.stop)
         self.addCleanup(self.file_patch.stop)
 
     def test_vim_uses_its_own_driver_and_native_executable(self) -> None:
@@ -48,6 +50,8 @@ class VimSetupTests(unittest.TestCase):
         self.assertIn('-u', command)
         self.assertTrue(run.call_args_list[0].kwargs['check'])
         extensions.assert_called_once_with(self.home)
+        if os.name == 'nt':
+            self.registry.SetValueEx.assert_not_called()
 
     def test_vim_discovery_uses_path(self) -> None:
         native = self.root / 'bin/vim'
