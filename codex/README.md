@@ -2,6 +2,12 @@
 
 Normal setup installs or reuses the CLI and seeds missing local preferences from the tracked template. Existing `config.toml` remains application-owned; shared instructions come from the agents package. Native sign-in uses `codex login`.
 
+## Updates
+
+Update with `python3 .setup --package codex --update` from the repository root (`py -3` on Windows), or accept Codex's own update prompt. npm packages are installed to the user prefix (`%APPDATA%\npm` on Windows, `~/.local` elsewhere), so updates work without elevation.
+
+Close editors or note apps that host the Codex ACP adapter, and any running Codex sessions, before updating on Windows. Windows cannot delete the files of a running program, so npm can leave a retired `.codex-*` copy beside the package; delete it manually if it accumulates.
+
 ## Appearance
 
 The template selects `tui.theme = "gruvbox-material"`. The native `.tmTheme` file in `.codex.links/themes/` uses the Gruvbox Material dark, hard palette, including Vim's purple string preference. Code blocks and diffs use this theme; inline code and local file paths explicitly use its muted green (`#a9b665`). See [OpenAI's theme documentation](https://learn.chatgpt.com/docs/cli-customization).

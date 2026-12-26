@@ -10,7 +10,7 @@ if ($CleanupOnly) {
     return
 }
 $administrator = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$machine = @($packages | Where-Object scope -eq 'machine')
+$machine = @($packages | Where-Object { $_.scope -eq 'machine' -and !$_.npm })
 if ($machine.Count -and !$administrator) {
     $machineRequest = Join-Path (Split-Path $Request) 'machine.json'
     ConvertTo-Json -Depth 10 -InputObject $machine | Set-Content -LiteralPath $machineRequest -Encoding UTF8

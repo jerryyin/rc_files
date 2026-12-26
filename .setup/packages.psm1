@@ -5,6 +5,13 @@ function Add-MachinePath([string]$Directory) {
     }
     $env:PATH = "$Directory;" + $env:PATH
 }
+function Add-UserPath([string]$Directory) {
+    $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($Directory -notin @($path -split ';')) {
+        [Environment]::SetEnvironmentVariable('Path', "$Directory;$path", 'User')
+    }
+    $env:PATH = "$Directory;" + $env:PATH
+}
 function Set-MachineNpmPrefix([string]$Directory) {
     if ([Environment]::GetEnvironmentVariable('NPM_CONFIG_PREFIX', 'Machine') -ne $Directory) {
         [Environment]::SetEnvironmentVariable('NPM_CONFIG_PREFIX', $Directory, 'Machine')
@@ -18,15 +25,14 @@ $current = @(-1978335189, -1978335135)  # UPDATE_NOT_APPLICABLE, PACKAGE_ALREADY
 function Install-WindowsPackage($package) {
     $env:PATH = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:PATH
     if ($package.npm) {
-        $prefix = Join-Path $env:ProgramFiles 'npm'
+        $prefix = Join-Path $env:APPDATA 'npm'
         & npm.cmd install --global --prefix $prefix ($package.npm + '@latest')
         if ($LASTEXITCODE -ne 0) { throw "npm failed for $($package.npm): $LASTEXITCODE" }
         $command = Join-Path $prefix ($package.command + '.cmd')
         if (!(Test-Path -LiteralPath (Join-Path $prefix "node_modules/$($package.npm)/package.json")) -or !(Test-Path -LiteralPath $command)) { throw "npm did not install $($package.command) into $prefix" }
         & $command --version
         if ($LASTEXITCODE -ne 0) { throw "Installed command failed: $command" }
-        Set-MachineNpmPrefix $prefix
-        Add-MachinePath $prefix
+        Add-UserPath $prefix
         return
     }
     $arguments = @('install','--id',$package.winget,'--exact','--scope',$package.scope,'--source','winget','--accept-package-agreements','--accept-source-agreements','--disable-interactivity','--silent')
@@ -57,10 +63,10 @@ function Install-WindowsPackage($package) {
 
 function Assert-WindowsMachinePackage($Package) {
     if ($Package.npm) {
-        $prefix = Join-Path $env:ProgramFiles 'npm'
-        if (!(Test-Path -LiteralPath (Join-Path $prefix "node_modules/$($Package.npm)/package.json"))) { throw "Missing machine npm package: $($Package.npm)" }
+        $prefix = Join-Path $env:APPDATA 'npm'
+        if (!(Test-Path -LiteralPath (Join-Path $prefix "node_modules/$($Package.npm)/package.json"))) { throw "Missing user npm package: $($Package.npm)" }
         & (Join-Path $prefix ($Package.command + '.cmd')) --version | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Broken machine npm command: $($Package.command)" }
+        if ($LASTEXITCODE -ne 0) { throw "Broken user npm command: $($Package.command)" }
         return
     }
     & winget list --id $Package.winget --exact --scope machine --source winget --accept-source-agreements --disable-interactivity | Out-Null
@@ -124,6 +130,17 @@ function Remove-WindowsUserPackage {
         }) -join ';'
         if ($remaining -ne $path) { [Environment]::SetEnvironmentVariable('Path', $remaining, 'User') }
     }
+}
+
+function Uninstall-MachineNpmPackage($package) {
+    $prefix = Join-Path $env:ProgramFiles 'npm'
+    $manifest = Join-Path $prefix "node_modules/$($package.npm)/package.json"
+    if (!(Test-Path -LiteralPath $manifest)) { return }
+    & npm.cmd uninstall --global --prefix $prefix $package.npm
+    if ($LASTEXITCODE -ne 0) { throw "Machine npm uninstall failed for $($package.npm): $LASTEXITCODE" }
+    # Clean up stale retire directories left by prior updates with running processes.
+    $parent = Split-Path (Split-Path $manifest)
+    Get-ChildItem -LiteralPath $parent -Filter '.*' -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Export-ModuleMember -Function *
