@@ -109,15 +109,4 @@ function Remove-WindowsUserPackage {
     }
 }
 
-function Uninstall-MachineNpmPackage($package) {
-    $prefix = Join-Path $env:ProgramFiles 'npm'
-    $manifest = Join-Path $prefix "node_modules/$($package.npm)/package.json"
-    if (!(Test-Path -LiteralPath $manifest)) { return }
-    & npm.cmd uninstall --global --prefix $prefix $package.npm
-    if ($LASTEXITCODE -ne 0) { throw "Machine npm uninstall failed for $($package.npm): $LASTEXITCODE" }
-    # Clean up stale retire directories left by prior updates with running processes.
-    $parent = Split-Path (Split-Path $manifest)
-    Get-ChildItem -LiteralPath $parent -Filter '.*' -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-}
-
 Export-ModuleMember -Function *
