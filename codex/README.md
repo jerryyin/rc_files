@@ -18,7 +18,7 @@ Setup links the dedicated themes directory to `~/.codex/themes`, keeping theme e
 
 ## Prompt input
 
-Shift+Enter inserts a newline; plain Enter submits. Ctrl+j and Alt+Enter also insert a newline. These preferences use Codex's native editor keymap on both platforms. On an existing installation, copy `[tui.keymap.editor]` from the template into the local `~/.codex/config.toml` and restart Codex to load it.
+Shift+Enter inserts a newline and plain Enter submits. Windows Terminal sends a line feed for Shift+Enter, which psmux delivers to Codex as Ctrl+Enter. The editor accepts both shortcuts, along with Ctrl+J and Alt+Enter. On an existing installation, copy `[tui.keymap.editor]` from the template into `~/.codex/config.toml` and restart Codex.
 
 ## Credentials
 

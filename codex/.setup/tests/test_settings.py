@@ -5,6 +5,9 @@ import sys
 import tempfile
 import unittest
 
+if sys.version_info >= (3, 11):
+    import tomllib
+
 
 class CodexSetupTests(unittest.TestCase):
     def setUp(self):
@@ -48,6 +51,14 @@ class CodexSetupTests(unittest.TestCase):
         self.assertEqual(self.config.stat().st_mtime_ns, before)
         self.assertEqual(agent_link.resolve(), instructions)
         self.assertTrue((skills / 'local-skill').is_dir())
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), 'TOML parser')
+    def test_newline_in_psmux_preserves_plain_enter_for_submission(self):
+        self.setup_codex()
+        editor = tomllib.loads(self.config.read_text())['tui']['keymap']['editor']
+        # psmux delivers Windows Terminal's Shift+Enter line feed as Ctrl+Enter.
+        self.assertIn('ctrl-enter', editor['insert_newline'])
+        self.assertNotIn('enter', editor['insert_newline'])
 
     def test_missing_config_is_initialized_once(self):
         self.setup_codex()

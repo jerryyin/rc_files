@@ -22,4 +22,4 @@ alternate_screen = "never"
 theme = "gruvbox-material"
 
 [tui.keymap.editor]
-insert_newline = ["shift-enter", "ctrl-j", "alt-enter"]
+insert_newline = ["shift-enter", "ctrl-j", "alt-enter", "ctrl-enter"]
